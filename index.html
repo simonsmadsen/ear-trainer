@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Ear Trainer — playful ear training</title>
+    <meta
+      name="description"
+      content="A playful ear training and aural skills practice app. Every sound is synthesized in your browser. No account, no tracking, no microphone."
+    />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#12142a" />
+    <link rel="stylesheet" href="./styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312142a'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='%237c6bff'%3E%E2%99%AA%3C/text%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <a class="skip-link" href="#app">Skip to practice</a>
+
+    <div id="app" class="app" tabindex="-1">
+      <p class="loading">Loading Ear Trainer…</p>
+    </div>
+
+    <noscript>
+      <p class="audio-warning">
+        Ear Trainer needs JavaScript, because every note and chord is synthesized in your browser as you play.
+      </p>
+    </noscript>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

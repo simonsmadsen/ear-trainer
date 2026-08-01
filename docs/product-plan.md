@@ -99,4 +99,4 @@ The MVP is local-first. It stores progress/settings only in the current browser 
 - Whether Focus Practice contributes fully, partially, or separately to Guided Journey unlocks.
 - Which synthesized timbres are clear and comfortable across target devices.
 
-Recommended defaults are recorded in `IMPLEMENTATION_BRIEF.md` so implementation can proceed if no further input is available.
+Recommended defaults are recorded in `IMPLEMENTATION_BRIEF.md` so implementation can proceed if no further input is available. **These decisions have now been made for the first implementation — see [`decisions.md`](decisions.md).**

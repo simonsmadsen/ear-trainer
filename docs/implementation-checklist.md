@@ -22,28 +22,38 @@
 
 ## Phase 1 — Decision review
 
-- [ ] Approve or revise the open decisions in `IMPLEMENTATION_BRIEF.md`.
-- [ ] Confirm whether release one includes a reference-tone relative-pitch exercise.
-- [ ] Validate curriculum chapter order and first-release lesson scope.
-- [ ] Choose provisional mastery thresholds, unlock evidence, and spaced-review rules.
-- [ ] Decide feedback, scoring, XP/stars, streak, and Focus Practice contribution rules.
-- [ ] Listening-test neutral, piano-like, and guitar-like synthesized timbres.
-- [ ] Decide whether any future samples are worth pursuing; review licenses/sources before use.
-- [ ] Approve family-friendly visual theme and early-reader presentation.
-- [ ] Validate hearing, motor, cognitive, keyboard, screen-reader, and color accessibility options.
-- [ ] Finalize versioned local progress format, migration/reset behavior, and storage fallback.
+Resolved in [`decisions.md`](decisions.md); the brief's recommended defaults were taken except where
+that document records a deviation.
+
+- [x] Approve or revise the open decisions in `IMPLEMENTATION_BRIEF.md`.
+- [x] Confirm whether release one includes a reference-tone relative-pitch exercise. (Yes.)
+- [x] Validate curriculum chapter order and first-release lesson scope.
+- [x] Choose provisional mastery thresholds, unlock evidence, and spaced-review rules. (`MASTERY_CONFIG`.)
+- [x] Decide feedback, scoring, XP/stars, streak, and Focus Practice contribution rules.
+- [ ] Listening-test neutral, piano-like, and guitar-like synthesized timbres. (Needs real devices.)
+- [x] Decide whether any future samples are worth pursuing; review licenses/sources before use. (None in MVP.)
+- [x] Approve family-friendly visual theme and early-reader presentation. (Now a full kids mode.)
+- [ ] Validate hearing, motor, cognitive, keyboard, screen-reader, and color accessibility options. (Automated scan and screen-reader pass outstanding.)
+- [x] Finalize versioned local progress format, migration/reset behavior, and storage fallback.
 - [ ] Confirm GitHub Pages repository, branch/folder, and project-subpath configuration.
 - [ ] Approve browser/device acceptance matrix and manual audio testing procedure.
-- [ ] Confirm implementation may begin.
+- [x] Confirm implementation may begin.
 
-## Phase 2 — Implementation (intentionally not started)
+## Phase 2 — Implementation
 
-- [ ] Scaffold static application files with no dependencies or build tooling.
-- [ ] Implement and test pure game logic.
-- [ ] Implement and test the Web Audio engine.
-- [ ] Build note mode.
-- [ ] Build chord mode.
-- [ ] Complete responsive styling and accessibility pass.
-- [ ] Run browser-native tests, validators, accessibility checks, and browser smoke tests; verify no build step exists.
-- [ ] Perform manual cross-browser audio and keyboard QA.
-- [ ] Update run instructions and release notes.
+- [x] Scaffold static application files with no dependencies or build tooling.
+- [x] Implement and test pure game logic.
+- [x] Implement and test the Web Audio engine.
+- [x] Build note mode.
+- [x] Build chord mode.
+- [x] Build the guided journey, focus practice, daily mix, and kids mode.
+- [x] Complete responsive styling and accessibility pass.
+- [x] Run browser-native tests and browser smoke tests; verify no build step exists.
+- [ ] Run an automated accessibility scan (axe or similar) and a screen-reader pass.
+- [ ] Perform manual cross-browser audio and keyboard QA on real devices.
+- [x] Update run instructions and release notes.
+
+## Phase 3 — Release
+
+- [ ] Publish to GitHub Pages and verify the app under the project subpath over HTTPS.
+- [ ] Observe real learners against the mastery hypotheses and tune `MASTERY_CONFIG`.
