@@ -32,7 +32,7 @@ export const MASTERY_CONFIG = {
 export const XP_PER_STAR = 25;
 
 /** Lessons that are always available: playful extras outside the guided gate. */
-export const ALWAYS_AVAILABLE = ['note-names', 'chord-naming'];
+export const ALWAYS_AVAILABLE = ['note-names', 'note-check', 'chord-naming'];
 
 const CHAPTERS = [
   {
@@ -98,7 +98,7 @@ const LESSONS = [
     questionConfig: {
       kind: 'sameDifferent',
       roots: NATURAL_PITCH_CLASSES,
-      octave: 4
+      register: [55, 76]
     },
     fullSet: ['same', 'different'],
     startingSet: ['same', 'different'],
@@ -116,7 +116,7 @@ const LESSONS = [
       kind: 'direction',
       roots: NATURAL_PITCH_CLASSES,
       distances: [4, 5, 7, 12],
-      octave: 4
+      register: [55, 74]
     },
     fullSet: ['up', 'down', 'same'],
     startingSet: ['up', 'down'],
@@ -132,7 +132,7 @@ const LESSONS = [
     questionConfig: {
       kind: 'match',
       roots: NATURAL_PITCH_CLASSES,
-      octave: 4
+      register: [55, 74]
     },
     fullSet: ['match'],
     startingSet: ['match'],
@@ -148,7 +148,7 @@ const LESSONS = [
     questionConfig: {
       kind: 'interval',
       roots: NATURAL_PITCH_CLASSES,
-      octave: 4
+      register: [52, 69]
     },
     fullSet: ['m2', 'P5', 'P8', 'P4'],
     startingSet: ['m2', 'P5'],
@@ -164,7 +164,7 @@ const LESSONS = [
     questionConfig: {
       kind: 'interval',
       roots: NATURAL_PITCH_CLASSES,
-      octave: 4
+      register: [52, 71]
     },
     fullSet: ['M3', 'm3', 'P4', 'P5', 'M6'],
     startingSet: ['M3', 'm3'],
@@ -180,7 +180,7 @@ const LESSONS = [
     questionConfig: {
       kind: 'chordQuality',
       roots: NATURAL_PITCH_CLASSES,
-      octave: 4
+      register: [48, 65]
     },
     fullSet: ['major', 'minor'],
     startingSet: ['major', 'minor'],
@@ -213,7 +213,7 @@ const LESSONS = [
     questionConfig: {
       kind: 'scaleDegree',
       roots: NATURAL_PITCH_CLASSES,
-      octave: 4
+      register: [48, 62]
     },
     fullSet: ['d1', 'd5', 'd3', 'd7', 'd2', 'd4', 'd6'],
     startingSet: ['d1', 'd5'],
@@ -229,11 +229,34 @@ const LESSONS = [
     questionConfig: {
       kind: 'contour',
       roots: NATURAL_PITCH_CLASSES,
-      octave: 4
+      register: [55, 69]
     },
     fullSet: ['up-up', 'up-down', 'down-down', 'down-up'],
     startingSet: ['up-up', 'down-down'],
     itemLabelsFrom: 'contour'
+  },
+  {
+    id: 'note-check',
+    emoji: '✅',
+    chapterId: 'play',
+    title: 'Was it that note?',
+    skill: 'Judge whether a sound matches the note you were shown. Easier than naming it, because the home note is given first.',
+    prerequisites: [],
+    optional: true,
+    supportsDifficulty: true,
+    difficultyRoots: { beginner: NATURAL_PITCH_CLASSES, full: ALL_PITCH_CLASSES },
+    questionConfig: {
+      kind: 'noteCheck',
+      octave: 4,
+      anchorPc: 0,
+      missDistances: [1, 2]
+    },
+    fullSetByDifficulty: {
+      beginner: NATURAL_PITCH_CLASSES.map((pc) => `pc${pc}`),
+      full: ALL_PITCH_CLASSES.map((pc) => `pc${pc}`)
+    },
+    startingSetSize: 3,
+    itemLabelsFrom: 'pitchClass'
   },
   {
     id: 'note-names',

@@ -8,6 +8,7 @@ import {
   generateQuestion,
   isSessionComplete,
   pitchClassPool,
+  repeatKeyOf,
   selectRoot
 } from '../js/game.js';
 import { getLesson, questionConfigFor } from '../js/curriculum.js';
@@ -65,6 +66,145 @@ describe('game — question pools', () => {
       assert.ok(isNatural(Number(root.replace('pc', ''))), 'beginner chord root was an accidental');
     }
     assert.deepEqual(Array.from(qualities).sort(), ['major', 'minor']);
+  });
+});
+
+describe('game — register variety', () => {
+  it('moves relative-pitch questions around the keyboard', () => {
+    const rng = createRng(31);
+    const config = questionConfigFor(getLesson('thirds'), { difficulty: 'beginner' });
+    const roots = new Set();
+    for (let i = 0; i < 120; i += 1) {
+      roots.add(generateQuestion(config, rng).audioSpec.voices[0].midi);
+    }
+    assert.ok(roots.size > 6, `expected many starting pitches, saw ${roots.size}`);
+  });
+
+  it('keeps every note inside the lesson register', () => {
+    const rng = createRng(32);
+    const lesson = getLesson('thirds');
+    const config = questionConfigFor(lesson, { difficulty: 'beginner' });
+    const [low, high] = lesson.questionConfig.register;
+    for (let i = 0; i < 120; i += 1) {
+      const root = generateQuestion(config, rng).audioSpec.voices[0].midi;
+      assert.ok(root >= low && root <= high, `root ${root} escaped [${low}, ${high}]`);
+    }
+  });
+
+  it('keeps pitch-matching candidates in one octave, so the task stays about pitch', () => {
+    const rng = createRng(33);
+    const config = questionConfigFor(getLesson('pitch-match'), { difficulty: 'beginner' });
+    for (let i = 0; i < 60; i += 1) {
+      const question = generateQuestion(config, rng);
+      const midis = question.audioChoices.map((choice) => choice.audioSpec.voices[0].midi);
+      const octaves = new Set(midis.map((midi) => Math.floor(midi / 12)));
+      assert.equal(octaves.size, 1, `candidates spanned octaves: ${midis.join(', ')}`);
+    }
+  });
+
+  it('keeps note naming in one stable octave, because that lesson is about labels', () => {
+    const rng = createRng(34);
+    const config = noteConfig('full');
+    const octaves = new Set();
+    for (let i = 0; i < 60; i += 1) {
+      octaves.add(Math.floor(generateQuestion(config, rng).audioSpec.voices[0].midi / 12));
+    }
+    assert.equal(octaves.size, 1);
+  });
+});
+
+describe('game — note check', () => {
+  const checkLesson = getLesson('note-check');
+
+  function checkConfig(difficulty = 'beginner') {
+    return questionConfigFor(checkLesson, { difficulty });
+  }
+
+  it('plays the home note first, then the note being judged', () => {
+    const question = generateQuestion(checkConfig(), createRng(51));
+    assert.equal(question.audioSpec.voices.length, 2);
+    assert.equal(question.audioSpec.voices[0].midi, 60, 'the home note is C4');
+    assert.ok(question.audioSpec.voices[1].startMs > question.audioSpec.voices[0].startMs);
+  });
+
+  it('offers only yes, too high and too low', () => {
+    const question = generateQuestion(checkConfig(), createRng(52));
+    assert.deepEqual(
+      question.choices.map((choice) => choice.id),
+      ['yes', 'high', 'low']
+    );
+  });
+
+  it('names the note being checked in the prompt', () => {
+    const question = generateQuestion(checkConfig(), createRng(53));
+    assert.ok(question.promptText.includes(question.targetLabel));
+    assert.ok(question.shortPrompt.includes(question.targetLabel));
+  });
+
+  it('answers match what actually sounded', () => {
+    const rng = createRng(54);
+    const config = checkConfig();
+    const verdicts = new Set();
+    for (let i = 0; i < 200; i += 1) {
+      const question = generateQuestion(config, rng);
+      const targetPc = Number(question.itemId.replace('pc', ''));
+      const sounded = question.audioSpec.voices[1].midi;
+      const offset = sounded - (60 + targetPc);
+      verdicts.add(question.expectedAnswer);
+      if (question.expectedAnswer === 'yes') {
+        assert.equal(offset, 0, 'a "yes" question must sound the target note');
+      } else if (question.expectedAnswer === 'high') {
+        assert.ok(offset > 0, 'a "too high" question must sound above the target');
+      } else {
+        assert.ok(offset < 0, 'a "too low" question must sound below the target');
+      }
+    }
+    assert.equal(verdicts.size, 3, 'all three verdicts should occur');
+  });
+
+  it('misses by one or two semitones, so the judgement stays fine-grained', () => {
+    const rng = createRng(55);
+    const config = checkConfig();
+    for (let i = 0; i < 200; i += 1) {
+      const question = generateQuestion(config, rng);
+      const targetPc = Number(question.itemId.replace('pc', ''));
+      const offset = Math.abs(question.audioSpec.voices[1].midi - (60 + targetPc));
+      assert.ok(offset <= 2, `miss of ${offset} semitones is too obvious`);
+    }
+  });
+
+  it('does not let "yes" become predictable by alternating verdicts', () => {
+    const rng = createRng(56);
+    const config = checkConfig();
+    let previousKey = null;
+    let repeatedVerdicts = 0;
+    for (let i = 0; i < 120; i += 1) {
+      const question = generateQuestion(config, rng, { previousAnswer: previousKey });
+      if (previousKey && previousKey.split(':')[1] === question.expectedAnswer) {
+        repeatedVerdicts += 1;
+      }
+      assert.notEqual(repeatKeyOf(question), previousKey, 'the same note and verdict repeated');
+      previousKey = repeatKeyOf(question);
+    }
+    assert.ok(repeatedVerdicts > 0, 'the same verdict must still be able to follow itself');
+  });
+
+  it('uses only naturals at beginner difficulty and all twelve at full', () => {
+    const beginner = createRng(57);
+    for (let i = 0; i < 100; i += 1) {
+      const question = generateQuestion(checkConfig('beginner'), beginner);
+      assert.ok(isNatural(Number(question.itemId.replace('pc', ''))));
+    }
+    const full = createRng(58);
+    const seen = new Set();
+    const fullConfig = questionConfigFor(checkLesson, {
+      difficulty: 'full',
+      activeItems: Array.from({ length: 12 }, (unused, pc) => `pc${pc}`)
+    });
+    for (let i = 0; i < 400; i += 1) {
+      seen.add(generateQuestion(fullConfig, full).itemId);
+    }
+    assert.equal(seen.size, 12);
   });
 });
 

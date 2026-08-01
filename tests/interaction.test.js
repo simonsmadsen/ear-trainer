@@ -241,6 +241,33 @@ describe('interaction — chord mode round', () => {
   });
 });
 
+describe('interaction — note check round', () => {
+  it('asks about one named note and scores yes / too high / too low', () => {
+    const harness = mountApp(61);
+    try {
+      harness.app.startSession({ source: 'focus', lessonId: 'note-check' });
+      const question = harness.app.getState().session.question;
+
+      assert.ok(harness.root.textContent.includes(`Was that second note ${question.targetLabel}?`));
+      query(harness.root, '[data-focus-key="play"]').click();
+      assert.equal(harness.audio.played.length, 1);
+
+      query(harness.root, `[data-answer="${question.expectedAnswer}"]`).click();
+      assert.equal(harness.app.getState().session.score, 1);
+      assert.ok(harness.root.querySelector('.feedback--correct'));
+
+      query(harness.root, '[data-focus-key="next"]').click();
+      const next = harness.app.getState().session.question;
+      const wrong = next.choices.find((choice) => choice.id !== next.expectedAnswer);
+      query(harness.root, `[data-answer="${wrong.id}"]`).click();
+      assert.equal(harness.app.getState().session.score, 1);
+      assert.ok(harness.root.textContent.includes(`Answer: ${next.expectedLabel}`));
+    } finally {
+      harness.teardown();
+    }
+  });
+});
+
 describe('interaction — kids mode', () => {
   function enableKids(harness) {
     query(harness.root, '[data-focus-key="early-reader"]').click();

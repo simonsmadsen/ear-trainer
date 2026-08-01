@@ -14,6 +14,17 @@ const ATTACK_S = 0.01;
 const RELEASE_S = 0.18;
 const MASTER_GAIN = 0.32;
 
+/** A small synthesized room. No impulse-response files: it is decaying noise. */
+const REVERB_SECONDS = 1.6;
+const REVERB_DECAY = 2.6;
+const REVERB_MIX = 0.22;
+
+/** Cents of detune per partial. Enough to sound alive, too little to sound out of tune. */
+const DETUNE_CENTS = 3;
+
+/** Chord voices start a few milliseconds apart so the attack is not a single slab. */
+const CHORD_SPREAD_MS = 7;
+
 /** Timbre presets. Content and timbre are separate: switching this never changes an answer. */
 export const INSTRUMENTS = {
   neutral: {
@@ -72,6 +83,32 @@ export function createAudio({ contextFactory = defaultContextFactory } = {}) {
   let active = [];
   let playToken = 0;
 
+  /**
+   * Build a short impulse response from decaying noise. Nothing is downloaded;
+   * a browser without ConvolverNode simply plays dry.
+   */
+  function createReverb(ctx) {
+    if (typeof ctx.createConvolver !== 'function' || typeof ctx.createBuffer !== 'function') {
+      return null;
+    }
+    try {
+      const sampleRate = ctx.sampleRate || 44100;
+      const length = Math.max(1, Math.floor(sampleRate * REVERB_SECONDS));
+      const impulse = ctx.createBuffer(2, length, sampleRate);
+      for (let channel = 0; channel < 2; channel += 1) {
+        const data = impulse.getChannelData(channel);
+        for (let i = 0; i < length; i += 1) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, REVERB_DECAY);
+        }
+      }
+      const convolver = ctx.createConvolver();
+      convolver.buffer = impulse;
+      return convolver;
+    } catch (error) {
+      return null;
+    }
+  }
+
   function ensureContext() {
     if (context) {
       return context;
@@ -80,6 +117,15 @@ export function createAudio({ contextFactory = defaultContextFactory } = {}) {
     master = context.createGain();
     master.gain.value = MASTER_GAIN;
     master.connect(context.destination);
+
+    const reverb = createReverb(context);
+    if (reverb) {
+      const wet = context.createGain();
+      wet.gain.value = REVERB_MIX;
+      master.connect(wet);
+      wet.connect(reverb);
+      reverb.connect(context.destination);
+    }
     return context;
   }
 
@@ -122,10 +168,14 @@ export function createAudio({ contextFactory = defaultContextFactory } = {}) {
     const frequency = midiToFrequency(voice.midi);
     const durationS = voice.durMs / 1000;
 
-    for (const partial of instrument.partials) {
+    instrument.partials.forEach((partial, index) => {
       const osc = ctx.createOscillator();
       osc.type = partial.type;
       osc.frequency.setValueAtTime(frequency * partial.ratio, startAt);
+      /* A few cents of detune per partial: real strings are never perfectly in phase. */
+      if (osc.detune && typeof osc.detune.setValueAtTime === 'function') {
+        osc.detune.setValueAtTime(index % 2 === 0 ? DETUNE_CENTS : -DETUNE_CENTS, startAt);
+      }
 
       const gain = ctx.createGain();
       const peak = voiceGain * partial.gain;
@@ -169,7 +219,7 @@ export function createAudio({ contextFactory = defaultContextFactory } = {}) {
           /* Already disconnected. */
         }
       };
-    }
+    });
   }
 
   /**
@@ -193,8 +243,14 @@ export function createAudio({ contextFactory = defaultContextFactory } = {}) {
     const voiceGain = 1 / Math.sqrt(simultaneous + 0.5);
     const startAt = context.currentTime + 0.03;
 
+    /* Voices that share an onset are spread by a few milliseconds. A chord whose
+       notes land at exactly the same instant sounds like one hard slab. */
+    const spreadCounts = new Map();
     for (const voice of audioSpec.voices) {
-      scheduleVoice(voice, preset, voiceGain, startAt + voice.startMs / 1000);
+      const index = spreadCounts.get(voice.startMs) || 0;
+      spreadCounts.set(voice.startMs, index + 1);
+      const spreadS = (index * CHORD_SPREAD_MS) / 1000;
+      scheduleVoice(voice, preset, voiceGain, startAt + voice.startMs / 1000 + spreadS);
     }
 
     const token = (playToken += 1);

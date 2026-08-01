@@ -1,5 +1,25 @@
 # Release notes
 
+## 0.2.0 — register variety, a richer room, and a new game
+
+- **Questions move around the keyboard.** Relative-pitch lessons now draw their starting note from a
+  register range instead of a fixed C4–B4 octave, so the same interval turns up high and low. A fixed
+  register lets a learner answer from remembered absolute pitch instead of the relationship, which is
+  the opposite of the skill being taught. Pitch matching keeps all its candidates inside one octave,
+  and the note-name and chord-naming lessons keep their stable octave on purpose — those are about
+  labels.
+- **Better sound.** A synthesized reverb (decaying noise through a `ConvolverNode`, no downloaded
+  impulse response) gives notes a small room; partials are detuned a few cents; chord voices start
+  7 ms apart so the attack is not one hard slab. Browsers without `ConvolverNode` play dry.
+- **New game: “Was it that note?”** The home note C sounds, then one more note, and the answer is
+  only *Yes*, *Too high* or *Too low*. Much easier than naming a note from twelve options, and
+  because the home note is given it trains relative pitch rather than absolute recall. Misses are one
+  or two semitones, so the judgement stays fine-grained. Available from the start alongside the other
+  playful modes, with the same beginner/full difficulty split.
+- Repeat prevention now keys on note *and* verdict for that game, so “yes” never becomes guessable by
+  elimination.
+- 102 tests (was 86).
+
 ## 0.1.0 — first implementation
 
 The planning scaffold is now a working app. Zero build step: the files in the repository are the

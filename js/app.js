@@ -18,6 +18,7 @@ import {
   createSession,
   generateQuestion,
   isSessionComplete,
+  repeatKeyOf,
   selectRoot
 } from './game.js';
 import {
@@ -282,7 +283,7 @@ export function createApp({
       return;
     }
     const entry = nextPlanEntry();
-    const question = buildQuestion(entry.lessonId, entry.itemId, session.question.expectedAnswer);
+    const question = buildQuestion(entry.lessonId, entry.itemId, repeatKeyOf(session.question));
     state.session = { ...advance(session, question), lessonId: entry.lessonId };
     state.celebration = null;
     state.hasPlayed = false;

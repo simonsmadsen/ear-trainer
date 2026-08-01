@@ -18,6 +18,7 @@ import {
   getInterval,
   getScaleDegree,
   midiToLabel,
+  midiToPitchClass,
   pitchClassAlias,
   pitchClassName,
   pitchClassToMidi
@@ -156,10 +157,37 @@ function pitchClassChoice(pc) {
   return { id: `pc${pc}`, label: pitchClassName(pc), sublabel: alias };
 }
 
+/**
+ * Where a question sits on the keyboard.
+ *
+ * Relative-pitch lessons set a `register` range so the same interval turns up
+ * high and low. A fixed register lets a learner answer from remembered absolute
+ * pitch instead of the relationship, which is the skill we actually want.
+ * Lessons about note *labels* keep a stable octave on purpose.
+ */
+function midiForPitchClass(pc, config, rng) {
+  const target = midiToPitchClass(pc);
+  if (!config.register) {
+    return pitchClassToMidi(target, config.octave ?? DEFAULT_OCTAVE);
+  }
+  const [low, high] = config.register;
+  const options = [];
+  for (let midi = low; midi <= high; midi += 1) {
+    if (midiToPitchClass(midi) === target) {
+      options.push(midi);
+    }
+  }
+  return options.length ? pick(rng, options) : pitchClassToMidi(target, DEFAULT_OCTAVE);
+}
+
 function baseRootMidi(rng, config) {
-  const octave = config.octave ?? DEFAULT_OCTAVE;
   const roots = config.roots ?? pitchClassPool(config.difficulty);
-  return pitchClassToMidi(pick(rng, roots), octave);
+  return midiForPitchClass(pick(rng, roots), config, rng);
+}
+
+/** The C at or below a MIDI note, so a question's other voices share its register. */
+function octaveBase(midi) {
+  return midi - midiToPitchClass(midi);
 }
 
 const GENERATORS = {
@@ -215,17 +243,18 @@ const GENERATORS = {
 
   /* Chapter 2 — which of these notes matches the reference? */
   match(config, rng) {
-    const octave = config.octave ?? DEFAULT_OCTAVE;
     const pool = shuffle(rng, config.roots ?? pitchClassPool(config.difficulty));
     const targetPc = pool[0];
     const decoys = pool.slice(1, 3);
-    const targetMidi = pitchClassToMidi(targetPc, octave);
+    const targetMidi = midiForPitchClass(targetPc, config, rng);
+    /* Every candidate shares the target's octave, so the task is pitch, not register. */
+    const base = octaveBase(targetMidi);
     const options = shuffle(
       rng,
       [targetPc, ...decoys].map((pc, index) => ({
         id: `option${index}`,
         pc,
-        midi: pitchClassToMidi(pc, octave)
+        midi: base + midiToPitchClass(pc)
       }))
     ).map((option, index) => ({ ...option, id: `option${index}`, label: `Sound ${index + 1}` }));
     const target = options.find((option) => option.pc === targetPc);
@@ -376,6 +405,65 @@ const GENERATORS = {
     };
   },
 
+  /*
+   * Chapter 7 — check a suggested note instead of naming one.
+   *
+   * The home note sounds first, then a candidate. The learner only has to judge
+   * "yes, that is the note" or "that sat above / below it", which is a much
+   * smaller job than picking one name out of twelve — and because the home note
+   * is given, it is a relative-pitch judgement rather than absolute recall.
+   */
+  noteCheck(config, rng, itemId) {
+    const pool = config.roots ?? pitchClassPool(config.difficulty);
+    const requested = Number(String(itemId).replace('pc', ''));
+    const targetPc = pool.includes(requested) ? requested : pick(rng, pool);
+    const octave = config.octave ?? DEFAULT_OCTAVE;
+    const anchorMidi = pitchClassToMidi(config.anchorPc ?? 0, octave);
+    const targetMidi = pitchClassToMidi(targetPc, octave);
+
+    const roll = rng();
+    const distance = pick(rng, config.missDistances ?? [1, 2]);
+    const verdict = roll < 0.4 ? 'yes' : roll < 0.7 ? 'high' : 'low';
+    const offset = verdict === 'yes' ? 0 : verdict === 'high' ? distance : -distance;
+    const soundedMidi = targetMidi + offset;
+
+    const targetName = pitchClassName(targetPc);
+    const anchorName = pitchClassName(config.anchorPc ?? 0);
+    const semitones = Math.abs(offset);
+    const step = `${semitones} semitone${semitones === 1 ? '' : 's'}`;
+
+    return {
+      itemId: `pc${targetPc}`,
+      promptText: `The home note ${anchorName} sounds first, then one more note. Was that second note ${targetName}?`,
+      shortPrompt: `Was it ${targetName}?`,
+      targetLabel: targetName,
+      audioSpec: mergeSpecs(
+        noteSpec(anchorMidi, { durMs: TIMING.referenceMs }),
+        offsetSpec(noteSpec(soundedMidi), TIMING.referenceMs + TIMING.gapMs)
+      ),
+      answerUi: 'choice',
+      choices: [
+        { id: 'yes', label: 'Yes', sublabel: `that was ${targetName}`, emoji: '✅' },
+        { id: 'high', label: 'Too high', sublabel: 'above it', emoji: '⬆️' },
+        { id: 'low', label: 'Too low', sublabel: 'below it', emoji: '⬇️' }
+      ],
+      expectedAnswer: verdict,
+      /* Repeat prevention keys on note *and* verdict, so "yes" never becomes
+         predictable by elimination. */
+      repeatKey: `pc${targetPc}:${verdict}`,
+      expectedLabel:
+        verdict === 'yes'
+          ? `Yes — that was ${targetName}`
+          : `${verdict === 'high' ? 'Too high' : 'Too low'} — that was ${pitchClassName(soundedMidi)}`,
+      explanation:
+        verdict === 'yes'
+          ? `That really was ${targetName}, ${midiToLabel(soundedMidi)}.`
+          : `You were listening for ${targetName}. It sounded ${midiToLabel(soundedMidi)}, ${step} ${
+              verdict === 'high' ? 'above' : 'below'
+            }.`
+    };
+  },
+
   /* Optional playful chapter — isolated note naming (absolute-pitch style play). */
   noteName(config, rng, itemId) {
     const pool = config.roots ?? pitchClassPool(config.difficulty);
@@ -421,7 +509,7 @@ export function generateQuestion(config, rng, options = {}) {
   for (let attempt = 0; attempt < MAX_GENERATION_ATTEMPTS; attempt += 1) {
     const itemId = attempt === 0 || options.itemId ? requestedItem : pick(rng, items);
     built = generator(config, rng, itemId);
-    const repeats = options.previousAnswer && built.expectedAnswer === options.previousAnswer;
+    const repeats = options.previousAnswer && repeatKeyOf(built) === options.previousAnswer;
     if (!repeats || !canVary) {
       break;
     }
@@ -434,6 +522,15 @@ export function generateQuestion(config, rng, options = {}) {
     difficulty: config.difficulty ?? null,
     ...built
   };
+}
+
+/**
+ * What "the same question again" means for repeat prevention. Most kinds are
+ * identified by their answer; kinds with few possible answers supply their own
+ * key so alternating answers never become guessable.
+ */
+export function repeatKeyOf(question) {
+  return question ? question.repeatKey ?? question.expectedAnswer : null;
 }
 
 /* -------------------------------------------------------------------------- */

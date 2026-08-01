@@ -3,8 +3,8 @@ import { INSTRUMENTS, createAudio, instrumentList } from '../js/audio.js';
 import { midiToFrequency } from '../js/pitch.js';
 
 /** Minimal AudioContext mock: records what was scheduled, makes no sound. */
-function createMockContextFactory() {
-  const state = { contexts: 0, oscillators: [], gains: [], filters: [], resumed: 0 };
+function createMockContextFactory({ withConvolver = true } = {}) {
+  const state = { contexts: 0, oscillators: [], gains: [], filters: [], convolvers: [], resumed: 0 };
 
   function param(name) {
     const calls = [];
@@ -33,6 +33,7 @@ function createMockContextFactory() {
     const context = {
       state: 'suspended',
       currentTime: 0,
+      sampleRate: 44100,
       destination: { id: 'destination' },
       async resume() {
         state.resumed += 1;
@@ -47,6 +48,7 @@ function createMockContextFactory() {
         const node = {
           type: 'sine',
           frequency: param('frequency'),
+          detune: param('detune'),
           started: null,
           stopped: null,
           stopCalls: 0,
@@ -70,11 +72,30 @@ function createMockContextFactory() {
         return node;
       }
     };
+
+    if (withConvolver) {
+      context.createBuffer = (channels, length) => ({
+        length,
+        getChannelData: () => new Float32Array(length)
+      });
+      context.createConvolver = () => {
+        const node = { buffer: null, connect() {}, disconnect() {} };
+        state.convolvers.push(node);
+        return node;
+      };
+    }
     return context;
   }
 
   factory.state = state;
   return factory;
+}
+
+/** Voice envelopes are the gains that got ramped; master and reverb send are not. */
+function envelopeGains(factory) {
+  return factory.state.gains.filter((gain) =>
+    gain.gain.calls.some((call) => call[0] === 'linearRampToValueAtTime')
+  );
 }
 
 const shortNote = { voices: [{ midi: 69, startMs: 0, durMs: 10 }], totalMs: 10 };
@@ -150,11 +171,15 @@ describe('audio — scheduling', () => {
     const factory = createMockContextFactory();
     const audio = createAudio({ contextFactory: factory });
     await audio.play(shortNote, { instrument: 'neutral' });
-    const envelopes = factory.state.gains.slice(1);
-    assert.ok(envelopes.length > 0);
+    const envelopes = envelopeGains(factory);
+    assert.equal(envelopes.length, INSTRUMENTS.neutral.partials.length, 'one envelope per partial');
     assert.ok(
-      envelopes.every((gain) => gain.gain.calls.some((call) => call[0] === 'linearRampToValueAtTime')),
-      'each voice needs an attack and release ramp'
+      envelopes.every(
+        (gain) =>
+          gain.gain.calls.filter((call) => call[0] === 'linearRampToValueAtTime').length >= 2 &&
+          gain.gain.calls.some((call) => call[0] === 'exponentialRampToValueAtTime')
+      ),
+      'each voice needs an attack ramp, a decay and a release'
     );
   });
 
@@ -164,9 +189,8 @@ describe('audio — scheduling', () => {
     await createAudio({ contextFactory: solo }).play(shortNote, { instrument: 'neutral' });
     await createAudio({ contextFactory: chord }).play(shortChord, { instrument: 'neutral' });
     const peakOf = (factory) => {
-      const gain = factory.state.gains[1];
-      const ramp = gain.gain.calls.find((call) => call[0] === 'linearRampToValueAtTime');
-      return ramp[1];
+      const gain = envelopeGains(factory)[0];
+      return gain.gain.calls.find((call) => call[0] === 'linearRampToValueAtTime')[1];
     };
     assert.ok(peakOf(chord) < peakOf(solo));
   });
@@ -190,6 +214,44 @@ describe('audio — scheduling', () => {
       first.every((osc) => osc.stopCalls >= 2),
       'the previous prompt should be stopped again before the replay starts'
     );
+  });
+
+  it('detunes partials slightly instead of stacking them perfectly in phase', async () => {
+    const factory = createMockContextFactory();
+    const audio = createAudio({ contextFactory: factory });
+    await audio.play(shortNote, { instrument: 'piano' });
+    const detunes = factory.state.oscillators.map((osc) => osc.detune.value);
+    assert.ok(detunes.some((value) => value !== 0), 'partials should not all sit at 0 cents');
+    assert.ok(detunes.every((value) => Math.abs(value) <= 10), 'detune must stay musically tiny');
+  });
+
+  it('spreads simultaneous chord voices by a few milliseconds', async () => {
+    const factory = createMockContextFactory();
+    const audio = createAudio({ contextFactory: factory });
+    await audio.play(shortChord, { instrument: 'neutral' });
+    const starts = Array.from(new Set(factory.state.oscillators.map((osc) => osc.started)));
+    assert.equal(starts.length, 3, 'each chord voice should have its own onset');
+    const ordered = starts.slice().sort((a, b) => a - b);
+    assert.ok(ordered[2] - ordered[0] < 0.05, 'the spread stays under 50 ms so the chord still sounds together');
+  });
+});
+
+describe('audio — room', () => {
+  it('builds one synthesized reverb, with no downloaded impulse response', async () => {
+    const factory = createMockContextFactory();
+    const audio = createAudio({ contextFactory: factory });
+    await audio.play(shortNote, { instrument: 'neutral' });
+    await audio.play(shortNote, { instrument: 'neutral' });
+    assert.equal(factory.state.convolvers.length, 1, 'the room is created once with the context');
+    assert.ok(factory.state.convolvers[0].buffer, 'the impulse response is generated locally');
+  });
+
+  it('plays dry when the browser has no ConvolverNode', async () => {
+    const factory = createMockContextFactory({ withConvolver: false });
+    const audio = createAudio({ contextFactory: factory });
+    const played = await audio.play(shortNote, { instrument: 'neutral' });
+    assert.ok(played);
+    assert.equal(factory.state.convolvers.length, 0);
   });
 
   it('offers the documented MVP timbres', () => {

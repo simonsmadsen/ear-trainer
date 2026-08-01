@@ -36,10 +36,11 @@ python3 -m http.server 8123
 Open <http://localhost:8123/tests/> and read the summary at the top of the page. The page title
 becomes `PASS` or `FAIL`, and `window.__testResults` holds the machine-readable result.
 
-Coverage: frequency conversion and pitch labels, question pools per difficulty, deterministic
-generation, repeat prevention, answer evaluation, session score/streak transitions, mastery, unlocks,
-spaced review, the gentle streak, storage fallback and migration, the Web Audio engine against a mock
-`AudioContext`, and full correct/incorrect interaction rounds in both note and chord mode.
+Coverage: frequency conversion and pitch labels, question pools per difficulty, register variety,
+deterministic generation, repeat prevention, answer evaluation, session score/streak transitions,
+mastery, unlocks, spaced review, the gentle streak, storage fallback and migration, the Web Audio
+engine against a mock `AudioContext`, and full correct/incorrect interaction rounds in note mode,
+chord mode, the note-check game and kids mode.
 
 ## Deploy
 
