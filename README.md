@@ -1,5 +1,7 @@
 # Ear Trainer
 
+**Live: <https://simonsmadsen.github.io/ear-trainer/>** · [tests](https://simonsmadsen.github.io/ear-trainer/tests/)
+
 A playful **ear training / aural skills** app for short daily practice — about ten minutes a day.
 Every note and chord is synthesized in the browser with the Web Audio API. There is no account, no
 backend, no microphone, no tracking and no audio files.
